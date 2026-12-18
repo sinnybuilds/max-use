@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Deadline Board</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e3e6ee; --accent:#3b5bdb; --late:#c92a2a; --soon:#e67700; --done:#2b8a3e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171f; --card:#1d212c; --ink:#e8ebf2; --muted:#98a0b3; --line:#2c3140; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:860px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  form, .item { background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  form { display:grid; grid-template-columns: 1fr 2fr 1fr auto; gap:8px; padding:12px; margin-bottom:16px; }
+  input, select, button { font:inherit; padding:8px 10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  button { background:var(--accent); color:#fff; border:none; cursor:pointer; }
+  button.ghost { background:none; color:var(--muted); border:1px solid var(--line); }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  .bar .spacer { flex:1; }
+  .item { display:grid; grid-template-columns:auto 90px 1fr auto auto; gap:12px; align-items:center; padding:10px 12px; margin-bottom:8px; }
+  .item.done .title { text-decoration:line-through; color:var(--muted); }
+  .mod { font-weight:600; font-size:13px; padding:2px 8px; border-radius:99px; background:var(--bg); text-align:center; }
+  .due { font-size:13px; white-space:nowrap; }
+  .late { color:var(--late); font-weight:600; } .soon { color:var(--soon); font-weight:600; } .ok { color:var(--muted); }
+  .empty { color:var(--muted); text-align:center; padding:32px; }
+  @media (max-width:600px){ form{grid-template-columns:1fr 1fr} .item{grid-template-columns:auto 1fr auto} .item .mod,.item .due{grid-column:2} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Study Deadline Board</h1>
+  <p class="sub">Everything is saved in this browser only. Export to move it elsewhere.</p>
+
+  <form id="add">
+    <input id="mod" placeholder="Module (e.g. EE2211)" required list="mods">
+    <datalist id="mods"></datalist>
+    <input id="title" placeholder="What's due" required>
+    <input id="due" type="datetime-local" required>
+    <button>Add</button>
+  </form>
+
+  <div class="bar">
+    <select id="filter"><option value="">All modules</option></select>
+    <label><input type="checkbox" id="showDone"> Show done</label>
+    <span class="spacer"></span>
+    <button class="ghost" id="ics">Export .ics</button>
+    <button class="ghost" id="exp">Export JSON</button>
+    <button class="ghost" id="imp">Import JSON</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </div>
+
+  <div id="list"></div>
+</main>
+<script>
+const KEY = "study-board-v1";
+const $ = id => document.getElementById(id);
+let items = JSON.parse(localStorage.getItem(KEY) || "[]");
+const save = () => { localStorage.setItem(KEY, JSON.stringify(items)); render(); };
+
+function rel(due) {
+  const ms = new Date(due) - Date.now(), h = ms / 36e5;
+  if (ms < 0) return ["late", "overdue by " + fmtSpan(-h)];
+  return [h < 72 ? "soon" : "ok", "in " + fmtSpan(h)];
+}
+function fmtSpan(h) { return h < 1 ? Math.round(h * 60) + " min" : h < 48 ? Math.round(h) + " h" : Math.round(h / 24) + " days"; }
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+function render() {
+  const mods = [...new Set(items.map(i => i.mod))].sort();
+  const f = $("filter"), cur = f.value;
+  f.innerHTML = '<option value="">All modules</option>' + mods.map(m => `<option${m===cur?" selected":""}>${esc(m)}</option>`).join("");
+  $("mods").innerHTML = mods.map(m => `<option value="${esc(m)}">`).join("");
+  const shown = items
+    .filter(i => (!cur || i.mod === cur) && ($("showDone").checked || !i.done))
+    .sort((a, b) => a.done - b.done || new Date(a.due) - new Date(b.due));
+  $("list").innerHTML = shown.length ? shown.map(i => {
+    const [cls, txt] = i.done ? ["ok", "done"] : rel(i.due);
+    return `<div class="item${i.done ? " done" : ""}">
+      <input type="checkbox" data-t="${i.id}"${i.done ? " checked" : ""}>
+      <span class="mod">${esc(i.mod)}</span>
+      <span class="title">${esc(i.title)}</span>
+      <span class="due ${cls}" title="${new Date(i.due).toLocaleString()}">${txt}</span>
+      <button class="ghost" data-d="${i.id}" aria-label="Delete">✕</button></div>`;
+  }).join("") : '<div class="empty">Nothing due. Add something above.</div>';
+}
+
+$("add").onsubmit = e => {
+  e.preventDefault();
+  items.push({ id: crypto.randomUUID(), mod: $("mod").value.trim().toUpperCase(), title: $("title").value.trim(), due: $("due").value, done: false });
+  $("title").value = ""; save();
+};
+$("list").onclick = e => {
+  const t = e.target;
+  if (t.dataset.t) { const i = items.find(x => x.id === t.dataset.t); i.done = t.checked; save(); }
+  if (t.dataset.d) { items = items.filter(x => x.id !== t.dataset.d); save(); }
+};
+$("filter").onchange = $("showDone").onchange = render;
+
+function download(name, text, type) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  a.click(); URL.revokeObjectURL(a.href);
+}
+$("exp").onclick = () => download("deadlines.json", JSON.stringify(items, null, 2), "application/json");
+$("imp").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  try { const data = JSON.parse(await e.target.files[0].text()); if (Array.isArray(data)) { items = data; save(); } }
+  catch { alert("That file isn't a valid export."); }
+};
+$("ics").onclick = () => {
+  const stamp = d => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const ev = items.filter(i => !i.done).map(i => [
+    "BEGIN:VEVENT", "UID:" + i.id, "DTSTAMP:" + stamp(Date.now()), "DTSTART:" + stamp(i.due), "DTEND:" + stamp(i.due),
+    "SUMMARY:" + `[${i.mod}] ${i.title}`.replace(/[,;]/g, m => "\\" + m), "END:VEVENT"].join("\r\n"));
+  download("deadlines.ics", ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//study-board//EN", ...ev, "END:VCALENDAR"].join("\r\n"), "text/calendar");
+};
+render(); setInterval(render, 60000);
+</script>
+</body>
+</html>

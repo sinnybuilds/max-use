@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transistor Circuit Calculator</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e3e6ee; --accent:#3b5bdb; }
+  @media (prefers-color-scheme: dark){ :root{ --bg:#14171f; --card:#1d212c; --ink:#e8ebf2; --muted:#98a0b3; --line:#2c3140; } }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:980px; margin:0 auto; padding:24px 16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:16px; }
+  h1 { grid-column:1/-1; font-size:22px; margin:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  .row { display:grid; grid-template-columns: 1fr 120px; gap:8px; align-items:center; margin:4px 0; font-size:14px; }
+  input { font:inherit; padding:5px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); width:100%; box-sizing:border-box; }
+  .out { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  .out div { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; background:var(--accent); color:#fff; font-size:12px; }
+  .note { color:var(--muted); font-size:12px; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Transistor Circuit Calculator</h1>
+
+  <section class="card" id="mos">
+    <h2>MOSFET (square law)</h2>
+    <div class="row">V<sub>GS</sub> (V)<input data-k="vgs" value="1.0"></div>
+    <div class="row">V<sub>DS</sub> (V)<input data-k="vds" value="1.5"></div>
+    <div class="row">V<sub>th</sub> (V)<input data-k="vth" value="0.5"></div>
+    <div class="row">µ<sub>n</sub>C<sub>ox</sub> (A/V²)<input data-k="kn" value="200e-6"></div>
+    <div class="row">W/L<input data-k="wl" value="10"></div>
+    <div class="row">λ (1/V)<input data-k="lambda" value="0.05"></div>
+    <div class="row">R<sub>D</sub> (Ω)<input data-k="rd" value="5e3"></div>
+    <div class="row">R<sub>S</sub> (Ω)<input data-k="rs" value="0"></div>
+    <div class="out"></div>
+    <p class="note">For PMOS, enter V<sub>SG</sub>, V<sub>SD</sub> and |V<sub>th</sub>|.</p>
+  </section>
+
+  <section class="card" id="bjt">
+    <h2>BJT small-signal</h2>
+    <div class="row">I<sub>C</sub> (A)<input data-k="ic" value="1e-3"></div>
+    <div class="row">β<input data-k="beta" value="100"></div>
+    <div class="row">V<sub>A</sub> (V)<input data-k="va" value="50"></div>
+    <div class="row">R<sub>C</sub> (Ω)<input data-k="rc" value="5e3"></div>
+    <div class="out"></div>
+    <p class="note">V<sub>T</sub> = 25 mV. Gain is for a common-emitter stage without degeneration.</p>
+  </section>
+
+  <section class="card" id="rc">
+    <h2>RC filter</h2>
+    <div class="row">R (Ω)<input data-k="r" value="1e3"></div>
+    <div class="row">C (F)<input data-k="c" value="100e-9"></div>
+    <div class="row">Test frequency (Hz)<input data-k="f" value="1e3"></div>
+    <div class="out"></div>
+  </section>
+</main>
+<script type="module">
+import { mosfet, csGain, rcCutoff, bjt, parallel, si } from "./calc.js";
+const read = sec => Object.fromEntries([...sec.querySelectorAll("input")].map(i => [i.dataset.k, Number(i.value)]));
+const show = (sec, rows) => sec.querySelector(".out").innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+const db = x => (20 * Math.log10(Math.abs(x))).toFixed(1) + " dB";
+
+const calcs = {
+  mos(s) {
+    const v = read(s), m = mosfet(v);
+    if ([v.vgs, v.vds, v.vth, v.kn, v.wl].some(Number.isNaN)) return show(s, [["", "check inputs"]]);
+    const av = m.region === "saturation" ? csGain({ gm: m.gm, ro: m.ro, rd: v.rd, rs: v.rs }) : NaN;
+    show(s, [["Region", `<span class="tag">${m.region}</span>`], ["V<sub>ov</sub>", si(m.vov, "V")], ["I<sub>D</sub>", si(m.id, "A")],
+      ["g<sub>m</sub>", si(m.gm, "S")], ["r<sub>o</sub>", si(m.ro, "Ω")], ["V<sub>D</sub> drop on R<sub>D</sub>", si(m.id * v.rd, "V")],
+      ["CS gain A<sub>v</sub>", isNaN(av) ? "needs saturation" : `${av.toFixed(2)} (${db(av)})`]]);
+  },
+  bjt(s) {
+    const v = read(s), b = bjt(v), av = -b.gm * parallel(v.rc, b.ro);
+    show(s, [["g<sub>m</sub>", si(b.gm, "S")], ["r<sub>π</sub>", si(b.rpi, "Ω")], ["r<sub>o</sub>", si(b.ro, "Ω")], ["CE gain", `${av.toFixed(1)} (${db(av)})`]]);
+  },
+  rc(s) {
+    const v = read(s), fc = rcCutoff(v.r, v.c), x = v.f / fc;
+    const lp = 1 / Math.sqrt(1 + x * x), hp = x / Math.sqrt(1 + x * x);
+    show(s, [["f<sub>c</sub>", si(fc, "Hz")], ["τ = RC", si(v.r * v.c, "s")],
+      ["Low-pass |H| at f", `${lp.toFixed(3)} (${db(lp)}), ${(-Math.atan(x) * 180 / Math.PI).toFixed(1)}°`],
+      ["High-pass |H| at f", `${hp.toFixed(3)} (${db(hp)}), ${(90 - Math.atan(x) * 180 / Math.PI).toFixed(1)}°`]]);
+  },
+};
+for (const [id, fn] of Object.entries(calcs)) { const s = document.getElementById(id); s.addEventListener("input", () => fn(s)); fn(s); }
+</script>
+</body>
+</html>

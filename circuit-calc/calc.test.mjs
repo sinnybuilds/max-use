@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { mosfet, csGain, rcCutoff, bjt, si } from "./calc.js";
+const near = (a, b, t = 1e-9) => assert.ok(Math.abs(a - b) <= t * Math.max(1, Math.abs(b)), `${a} != ${b}`);
+let m = mosfet({ vgs: 0.3, vds: 1, vth: 0.5, kn: 200e-6, wl: 10 });
+assert.equal(m.region, "cutoff");
+m = mosfet({ vgs: 1, vds: 2, vth: 0.5, kn: 200e-6, wl: 10 });
+assert.equal(m.region, "saturation"); near(m.id, 0.5 * 2e-3 * 0.25); near(m.gm, 2e-3 * 0.5);
+m = mosfet({ vgs: 1, vds: 0.1, vth: 0.5, kn: 200e-6, wl: 10 });
+assert.equal(m.region, "triode"); near(m.id, 2e-3 * (0.5 * 0.1 - 0.005));
+m = mosfet({ vgs: 1, vds: 2, vth: 0.5, kn: 200e-6, wl: 10, lambda: 0.1 });
+near(m.ro, 1 / (0.1 * 2.5e-4));
+near(csGain({ gm: 1e-3, ro: Infinity, rd: 10e3 }), -10);
+near(csGain({ gm: 1e-3, ro: 10e3, rd: 10e3, rs: 1e3 }), -2.5);
+near(rcCutoff(1e3, 1e-6), 159.15494309189535);
+near(bjt({ ic: 1e-3, beta: 100 }).gm, 0.04);
+assert.equal(si(1500, "Ω"), "1.5 kΩ"); assert.equal(si(2.5e-4, "A"), "250 µA");
+console.log("circuit-calc: all tests passed");
