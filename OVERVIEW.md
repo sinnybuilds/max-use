@@ -1,14 +1,25 @@
-# What you've been working on (as of 18 Dec 2026)
+# What you've been working on (updated 1 Jan 2027)
 
-Pulled together from your recent Claude Code sessions, your GitHub repos and your Canvas Sync folder.
+Pulled together from your recent Claude Code sessions, your GitHub repos, your Canvas Sync folder and the Friday max-use nights.
 
-## Coursework (Canvas Sync folder)
+## Personal projects (sinnybuilds)
+Everything below runs on GitHub Pages or locally, with no Claude account needed to use it or keep developing it.
+
+| Project | What it does | Where | Status |
+|---|---|---|---|
+| **Collections site** | Gallery of your Lego, K-pop merch, McDonald's toys and other collectibles, one themed page per category, search, wishlist, a swipe sorter for matching merch to shop listings, and a pixel room that shows items on shelves. Fed by a Google Sheet that syncs every 4 hours. | [`sinnybuilds/collections`](https://github.com/sinnybuilds/collections) · [live](https://sinnybuilds.github.io/collections/) | Live since 27 Dec 2026 |
+| **Brickfig (Lego builder)** | Turns photos (front/right/back/left, or many in any order) or a 3D scan of a figurine into a brick model: nano, LEGO bricks or plates, with a 3D viewer, step-by-step instructions, parts CSV and LDraw file. Can design with your own brick list first. Python package that also runs in the browser. | [`sinnybuilds/ml-lego`](https://github.com/sinnybuilds/ml-lego) · [live](https://sinnybuilds.github.io/ml-lego/) | Live; multi-photo + own-bricks update in PR 2 |
+| **What can I build?** | Enter the bricks and colours you own and get letters and mini flowers you can build right now, with instructions. Shares its brick list (CSV `Part,Color,Quantity`) with Brickfig. | `ml-lego` repo, page `/build/` | PR 3, goes live at `/ml-lego/build/` when merged |
+| **Max-night tools** (this repo) | Six small study tools, listed below. | [`sinnybuilds/max-use`](https://github.com/sinnybuilds/max-use) | Pages needs turning on (README step 2) |
+
+
+## Coursework, semester 1 AY2026/27 (Canvas Sync folder)
 - **EE2211** – Introduction to Machine Learning
 - **CG2027** – Transistor-level circuits
 - **CS2113** – Software Engineering & OOP (Java)
 - **UTC2706**, **TPC**, **OSA1006** – other modules this semester
 
-## Coding work
+## School coding work (2026)
 | Thread of work | Where | Last seen |
 |---|---|---|
 | **Ducky** chatbot (CS2113 individual project, renamed from Duke). Echo/exit, input validation, delete, exceptions tag, Storage, shadowJar build, OOP refactor into Command/Parser/Storage | `wunicorn21/ip` | Sep–Oct 2026 |
@@ -28,7 +39,9 @@ Pulled together from your recent Claude Code sessions, your GitHub repos and you
 2. ✅ **EE2211 Regression Playground** – click points, fit polynomial / ridge regression, see the closed-form maths.
 3. ✅ **CG2027 Circuit Calculator** – MOSFET operating region, small-signal gm/ro, CS amp gain, RC filter.
 4. ✅ **ducky-py** – a Python take on the Ducky task bot, with a CLI and tests.
-5. Flashcards from Canvas PDFs (needs PDF parsing; good next Friday).
-6. Pomodoro + module time log that exports CSV for weekly review.
-7. Grade/CAP calculator for NUS modules.
+5. ✅ **Focus Log** – focus timer that logs time per module, weekly chart, streak, CSV export. *(1 Jan 2027)*
+6. ✅ **GPA & S/U Planner** – NUS GPA, best modules to S/U, target planner, honours class. *(1 Jan 2027)*
+7. Flashcards from Canvas PDFs (needs PDF parsing in the browser, e.g. pdf.js).
 8. Link `inzygame` from your personal site with a play-in-browser build.
+9. One shared "My bricks" page that Brickfig, What can I build? and the collections site's Lego page all read from.
+10. Brick price/part finder: paste a parts CSV, get Rebrickable links for each part to order what's missing.

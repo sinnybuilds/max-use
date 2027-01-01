@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node circuit-calc/calc.test.mjs
+      - run: node gpa-calc/gpa.test.mjs
+      - run: node focus-log/log.test.mjs
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: cd ducky-py && python -m unittest discover -s tests
@@ -30,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Collect static sites
-        run: mkdir _site && cp -r index.html study-board ml-playground circuit-calc _site/
+        run: mkdir _site && cp -r index.html study-board ml-playground circuit-calc gpa-calc focus-log _site/
       - uses: actions/upload-pages-artifact@v3
       - id: deployment
         uses: actions/deploy-pages@v4
