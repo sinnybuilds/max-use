@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { summarise, needed, bestSU, honours } from "./gpa.js";
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+const mods = [{ units: 4, grade: "A" }, { units: 4, grade: "B" }, { units: 4, grade: "C" }, { units: 2, grade: "S" }];
+let s = summarise(mods);
+near(s.gpa, (20 + 14 + 8) / 12); assert.equal(s.gpaUnits, 12); assert.equal(s.earned, 14);
+s = summarise([{ units: 4, grade: "A" }, { units: 4, grade: "C", su: true }]);
+near(s.gpa, 5); assert.equal(s.earned, 8);
+s = summarise([{ units: 4, grade: "D", su: true }]);
+assert.equal(s.earned, 0); assert.ok(isNaN(s.gpa));
+assert.equal(summarise([{ units: 4, grade: "F" }]).earned, 0);
+near(needed({ gpa: 4, gpaUnits: 40 }, 4.5, 40), 5);
+near(needed({ gpa: NaN, gpaUnits: 0 }, 4, 20), 4);
+const b = bestSU(mods, 2);
+assert.deepEqual(b.pick.sort(), [1, 2]); near(b.gpa, 5);
+assert.deepEqual(bestSU([{ units: 4, grade: "A" }], 1).pick, []);
+assert.equal(honours(4.5), "Honours (Highest Distinction)"); assert.equal(honours(3.2), "Honours");
+console.log("gpa-calc: all tests passed");

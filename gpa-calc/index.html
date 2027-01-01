@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPA &amp; S/U Planner</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e3e6ee; --accent:#3b5bdb; --good:#2b8a3e; }
+  @media (prefers-color-scheme: dark){ :root{ --bg:#14171f; --card:#1d212c; --ink:#e8ebf2; --muted:#98a0b3; --line:#2c3140; --good:#69db7c; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:900px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; } .sub { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; color:var(--muted); font-weight:500; padding:4px; }
+  td { padding:3px 4px; }
+  input, select, button { font:inherit; padding:6px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); width:100%; }
+  button { width:auto; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border:none; }
+  .x { background:none; border:none; color:var(--muted); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .stat { background:var(--bg); border-radius:8px; padding:10px; }
+  .stat b { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
+  .stat span { font-size:12px; color:var(--muted); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .row label { display:flex; gap:6px; align-items:center; white-space:nowrap; }
+  .row input { width:90px; }
+  .good { color:var(--good); font-weight:600; }
+  tr.suggested td { background:color-mix(in srgb, var(--good) 14%, transparent); }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>GPA &amp; S/U Planner</h1>
+  <p class="sub">NUS 5-point scale. Saved in this browser only. Nothing is sent anywhere.</p>
+
+  <section class="card">
+    <div class="stats">
+      <div class="stat"><span>GPA</span><b id="gpa">–</b></div>
+      <div class="stat"><span>Units counted in GPA</span><b id="gu">0</b></div>
+      <div class="stat"><span>Units earned</span><b id="eu">0</b></div>
+      <div class="stat"><span>Class (if you graduated now)</span><b id="cls" style="font-size:15px">–</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Modules</h2>
+    <table>
+      <thead><tr><th style="width:18%">Sem</th><th>Code</th><th style="width:12%">Units</th><th style="width:16%">Grade</th><th style="width:8%">S/U</th><th style="width:5%"></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="row">
+      <button class="primary" id="add">Add module</button>
+      <button id="exp">Export CSV</button>
+      <button id="imp">Import CSV</button><input type="file" id="file" accept=".csv" hidden>
+      <button id="clear">Clear all</button>
+    </div>
+    <p><small>CSV columns: Sem,Code,Units,Grade,SU (SU = yes/no). Grades: A+ to F, or S / U / CS / CU / IP / EXE / W.</small></p>
+  </section>
+
+  <section class="card">
+    <h2>S/U helper</h2>
+    <div class="row">
+      <label>S/U options left <input type="number" id="suLeft" min="1" max="8" value="2"></label>
+      <span id="suOut"></span>
+    </div>
+    <p><small>Only modules graded C or better can become S. Suggested modules are highlighted above. Check your own S/U eligibility rules before declaring.</small></p>
+  </section>
+
+  <section class="card">
+    <h2>Target planner</h2>
+    <div class="row">
+      <label>Target GPA <input type="number" id="target" step="0.01" min="0" max="5" value="4.00"></label>
+      <label>Graded units left <input type="number" id="left" min="0" value="80"></label>
+      <span id="need"></span>
+    </div>
+  </section>
+  <p><small>Grade points and honours bands follow the NUS Registrar's published rules for AY2021/22 cohorts onward. Rules can change, so confirm on the Registrar's site.</small></p>
+</main>
+<script type="module">
+import { POINTS, NON_GPA, summarise, needed, bestSU, honours } from "./gpa.js";
+const KEY = "gpa-calc-v1", $ = id => document.getElementById(id);
+const GRADES = [...Object.keys(POINTS), ...NON_GPA];
+let mods = JSON.parse(localStorage.getItem(KEY) || "null") ?? [
+  { sem: "Y1S1", code: "CS1010", units: 4, grade: "A-", su: false },
+  { sem: "Y1S1", code: "MA1521", units: 4, grade: "B", su: false },
+];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const save = () => localStorage.setItem(KEY, JSON.stringify(mods));
+
+function drawRows(hl = []) {
+  $("rows").innerHTML = mods.map((m, i) => `<tr data-i="${i}"${hl.includes(i) ? ' class="suggested"' : ""}>
+    <td><input data-f="sem" value="${esc(m.sem)}" placeholder="Y1S1"></td>
+    <td><input data-f="code" value="${esc(m.code)}" placeholder="EE2211"></td>
+    <td><input data-f="units" type="number" min="0" value="${esc(m.units)}"></td>
+    <td><select data-f="grade">${GRADES.map(g => `<option${g === m.grade ? " selected" : ""}>${g}</option>`).join("")}</select></td>
+    <td><input data-f="su" type="checkbox"${m.su ? " checked" : ""} style="width:auto"></td>
+    <td><button class="x" data-del="${i}" aria-label="Remove">✕</button></td></tr>`).join("");
+}
+function update() {
+  const s = summarise(mods), fmt = v => (isNaN(v) ? "–" : v.toFixed(2));
+  $("gpa").textContent = fmt(s.gpa); $("gu").textContent = s.gpaUnits; $("eu").textContent = s.earned;
+  $("cls").textContent = honours(s.gpa) || "–";
+  const b = bestSU(mods, Math.max(1, +$("suLeft").value || 1));
+  $("suOut").innerHTML = b.pick.length
+    ? `S/U <b>${b.pick.map(i => esc(mods[i].code || "module " + (i + 1))).join(", ")}</b> → GPA <span class="good">${fmt(b.gpa)}</span>`
+    : "S/U wouldn't raise your GPA right now.";
+  document.querySelectorAll("#rows tr").forEach(tr => tr.classList.toggle("suggested", b.pick.includes(+tr.dataset.i)));
+  const n = needed(s, +$("target").value, +$("left").value);
+  $("need").innerHTML = isNaN(n) ? "" : n > 5 ? `Needs an average above 5.00, so not reachable with ${esc($("left").value)} units.`
+    : n <= 0 ? `<span class="good">Already locked in.</span>` : `Average <b>${n.toFixed(2)}</b> needed (about ${gradeFor(n)} or better).`;
+}
+const gradeFor = n => Object.entries(POINTS).filter(([g]) => g !== "A+").sort((a, b) => a[1] - b[1]).find(([, p]) => p >= n - 1e-9)?.[0] ?? "A";
+
+$("rows").addEventListener("input", e => {
+  const tr = e.target.closest("tr"), f = e.target.dataset.f; if (!tr || !f) return;
+  const m = mods[+tr.dataset.i];
+  m[f] = f === "su" ? e.target.checked : f === "units" ? Number(e.target.value) : e.target.value;
+  save(); update();
+});
+$("rows").addEventListener("click", e => { if (e.target.dataset.del) { mods.splice(+e.target.dataset.del, 1); save(); drawRows(); update(); } });
+$("add").onclick = () => { const last = mods.at(-1); mods.push({ sem: last?.sem ?? "", code: "", units: 4, grade: "A", su: false }); save(); drawRows(); update(); };
+$("clear").onclick = () => { if (mods.length && confirm("Remove every module?")) { mods = []; save(); drawRows(); update(); } };
+["suLeft", "target", "left"].forEach(id => $(id).oninput = update);
+
+$("exp").onclick = () => {
+  const csv = ["Sem,Code,Units,Grade,SU", ...mods.map(m => [m.sem, m.code, m.units, m.grade, m.su ? "yes" : "no"].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "modules.csv" });
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$("imp").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const lines = (await e.target.files[0].text()).trim().split(/\r?\n/).slice(1);
+  const cells = l => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map(c => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"').trim());
+  mods = lines.filter(Boolean).map(l => { const [sem, code, units, grade, su] = cells(l);
+    return { sem, code, units: Number(units) || 0, grade: GRADES.includes(grade?.toUpperCase()) ? grade.toUpperCase() : "A", su: /^(y|yes|true|1)$/i.test(su || "") }; });
+  save(); drawRows(); update(); e.target.value = "";
+};
+drawRows(); update();
+</script>
+</body>
+</html>
